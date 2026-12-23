@@ -1,0 +1,47 @@
+name: Build Firmware (1.75C)
+
+on:
+  workflow_dispatch: # Allows manual triggering from the Actions tab
+  push:
+    branches: [ main ]
+
+jobs:
+  build-175c:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Arduino CLI & Dependencies
+        run: |
+          curl -fsSL https://githubusercontent.com | sh
+          sudo mv bin/arduino-cli /usr/local/bin/
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://github.io
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+
+      - name: Install Required Libraries
+        run: |
+          # Installs standard libraries referenced in the sketch (update if build_175c.sh checks specific versions)
+          arduino-cli lib install "Arduino_GFX" "SensorLib" "XPowersLib"
+
+      - name: Make build scripts executable
+        run: chmod +x tools/build_175c.sh tools/build_spritefs.sh tools/flash_175c.sh
+
+      - name: Build 1.75C Firmware & LittleFS Partition
+        run: |
+          mkdir -p ./out
+          ./tools/build_175c.sh --out ./out
+          ./tools/build_spritefs.sh ./out/storage.littlefs.bin
+
+      - name: Upload Compiled Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tamapoke-175c-firmware
+          path: ./out/
